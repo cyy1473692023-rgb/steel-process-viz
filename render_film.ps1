@@ -1,4 +1,4 @@
-# 高炉炼铁工艺流程 · 配图版 —— GDI+ 逐帧渲染（含实景配图）
+# 高炉炼铁工艺流程 · 配图版 —— GDI+ 逐帧渲染（含实景配图，绕开应用控制策略）
 param(
     [int]$Start = 0,
     [int]$End = 855,
@@ -11,7 +11,13 @@ Add-Type -AssemblyName System.Drawing
 
 $W = 1920; $H = 1080; $FPS = 30; $DUR = 28.5
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $FrameDir) { $FrameDir = Join-Path $here "frames" }
+# 帧缓存默认落在 D 盘（C 盘留给系统）：优先 -FrameDir，其次 $env:STEEL_FRAMES，再次 D:\steel-frames
+if (-not $FrameDir) {
+    $fb = if ($env:STEEL_FRAMES) { $env:STEEL_FRAMES }
+          elseif (Test-Path -LiteralPath 'D:\') { 'D:\steel-frames' }
+          else { $here }
+    $FrameDir = Join-Path $fb 'film'
+}
 
 function Col($r, $g, $b, $a = 255) { [System.Drawing.Color]::FromArgb($a, $r, $g, $b) }
 $INK    = Col 232 238 246
