@@ -36,29 +36,42 @@
 # ffmpeg 不在 PATH 时，用 -FFmpeg 参数或 $env:FFMPEG 指定路径
 
 # 1) 渲染整片帧（约 2 分钟，855 帧）
-.\render_film.ps1 -FrameDir .\frames_film
+.\render_film.ps1
 
 # 2) 只看几个关键帧，快速检查构图
 .\render_film.ps1 -Stills
 
 # 3) 只重渲某一段（起止帧号）
-.\render_cast.ps1 -Start 300 -End 480 -FrameDir .\frames_cast
+.\render_cast.ps1 -Start 300 -End 480
 
 # 4) 配乐
 .\make_music.ps1 -Out .\assets\score.wav
 
 # 5) 编码 + 合音轨（一步到位）
-.\stream_encode.ps1 -FrameDir .\frames_film -Audio .\assets\score.wav -Out .\blast-furnace.mp4
+.\stream_encode.ps1 -FrameDir D:\steel-frames\film -Audio .\assets\score.wav -Out .\blast-furnace.mp4
 
 # 6) 也可以让渲染器自己收尾：x264 编码，并自动找 score.wav 合音轨
-.\render_film.ps1 -FrameDir .\frames_film -Encode   # → blast-furnace.mp4
-.\render_cast.ps1 -FrameDir .\frames_cast -Encode   # → continuous-casting.mp4
+.\render_film.ps1 -Encode   # → blast-furnace.mp4
+.\render_cast.ps1 -Encode   # → continuous-casting.mp4
 
 # 7) 兼容模式：没有 png 解码器时，自己喂像素
-.\stream_encode.ps1 -FrameDir .\frames_film -Out .\out.mp4 -Pipe
+.\stream_encode.ps1 -FrameDir D:\steel-frames\film -Out .\out.mp4 -Pipe
 ```
 
 `stream_encode.ps1` 也可单独调码控：`-Crf 14`、`-Preset veryslow` 等。
+
+## 帧缓存放哪
+
+855 张 1080p PNG 约 900 MB，两套加起来近 2 GB，不适合放系统盘。脚本按这个顺序选目录：
+
+1. `-FrameDir` 显式指定的路径；
+2. 环境变量 `$env:STEEL_FRAMES`（如 `E:\viz-cache`），脚本会在下面建 `film` / `cast` 子目录；
+3. Windows 上存在 `D:\` 时 → `D:\steel-frames\film`（或 `cast`）；
+4. 都没有就落在脚本同目录的 `film` / `cast`。
+
+```powershell
+$env:STEEL_FRAMES = 'E:\viz-cache'   # 想换盘就改这个，不用动脚本
+```
 
 ## 设计要点
 
