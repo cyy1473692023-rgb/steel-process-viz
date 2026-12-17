@@ -48,29 +48,32 @@
 .\make_music.ps1 -Out .\assets\score.wav
 
 # 5) 编码 + 合音轨（一步到位）
-.\stream_encode.ps1 -FrameDir D:\steel-frames\film -Audio .\assets\score.wav -Out .\blast-furnace.mp4
+.\stream_encode.ps1 -FrameDir D:\steel-frames\film -Audio .\assets\score.wav -Out D:\steel-videos\blast-furnace.mp4
 
 # 6) 也可以让渲染器自己收尾：x264 编码，并自动找 score.wav 合音轨
-.\render_film.ps1 -Encode   # → blast-furnace.mp4
-.\render_cast.ps1 -Encode   # → continuous-casting.mp4
+.\render_film.ps1 -Encode   # → D:\steel-videos\blast-furnace.mp4
+.\render_cast.ps1 -Encode   # → D:\steel-videos\continuous-casting.mp4
 
 # 7) 兼容模式：没有 png 解码器时，自己喂像素
-.\stream_encode.ps1 -FrameDir D:\steel-frames\film -Out .\out.mp4 -Pipe
+.\stream_encode.ps1 -FrameDir D:\steel-frames\film -Out D:\steel-videos\out.mp4 -Pipe
 ```
 
-`stream_encode.ps1` 也可单独调码控：`-Crf 14`、`-Preset veryslow` 等。
+`stream_encode.ps1` 也可单独调码控：`-Crf 14`、`-Preset veryslow` 等。三个脚本都支持 `-Out` 自定成片路径。
 
-## 帧缓存放哪
+## 帧缓存与成片放哪
 
-855 张 1080p PNG 约 900 MB，两套加起来近 2 GB，不适合放系统盘。脚本按这个顺序选目录：
+855 张 1080p PNG 约 900 MB，两套加起来近 2 GB，不适合放系统盘，因此**帧缓存和成片默认都不落 C 盘**。优先级：
 
-1. `-FrameDir` 显式指定的路径；
-2. 环境变量 `$env:STEEL_FRAMES`（如 `E:\viz-cache`），脚本会在下面建 `film` / `cast` 子目录；
-3. Windows 上存在 `D:\` 时 → `D:\steel-frames\film`（或 `cast`）；
-4. 都没有就落在脚本同目录的 `film` / `cast`。
+| 类别 | 默认目录 | 可用参数 | 可用环境变量 |
+| --- | --- | --- | --- |
+| 帧缓存 | `D:\steel-frames\film` / `cast` | `-FrameDir` | `STEEL_FRAMES` |
+| 成片 MP4 | `D:\steel-videos` | `-Out` | `STEEL_OUT` |
+
+只有 D 盘不存在时才退回脚本同目录。想换到其他盘，不用改脚本：
 
 ```powershell
-$env:STEEL_FRAMES = 'E:\viz-cache'   # 想换盘就改这个，不用动脚本
+$env:STEEL_FRAMES = 'E:\viz-cache'    # 帧缓存根目录，脚本在其下建 film / cast
+$env:STEEL_OUT    = 'E:\viz-videos'   # 成片目录
 ```
 
 ## 设计要点
