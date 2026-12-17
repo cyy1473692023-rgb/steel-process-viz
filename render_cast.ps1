@@ -3,6 +3,7 @@ param(
     [int]$Start = 0,
     [int]$End = 855,
     [string]$FrameDir = "",
+    [string]$Out = "",
     [switch]$Stills,
     [switch]$Encode
 )
@@ -17,6 +18,13 @@ if (-not $FrameDir) {
           elseif (Test-Path -LiteralPath 'D:\') { 'D:\steel-frames' }
           else { $here }
     $FrameDir = Join-Path $fb 'cast'
+}
+# 成片默认也写 D 盘：优先 -Out，其次 $env:STEEL_OUT，再次 D:\steel-videos，最后脚本同目录
+if (-not $Out) {
+    $ob = if ($env:STEEL_OUT) { $env:STEEL_OUT }
+          elseif (Test-Path -LiteralPath 'D:\') { 'D:\steel-videos' }
+          else { $here }
+    $Out = Join-Path $ob 'continuous-casting.mp4'
 }
 
 function Col($r, $g, $b, $a = 255) { [System.Drawing.Color]::FromArgb($a, $r, $g, $b) }
@@ -552,14 +560,16 @@ Write-Host ("frames done in {0:N1}s" -f $sw.Elapsed.TotalSeconds)
 
 if ($Encode) {
     $ff = if ($env:FFMPEG) { $env:FFMPEG } else { "ffmpeg" }
-    $outMp4 = Join-Path $here "continuous-casting.mp4"
+    $outMp4 = $Out
+    $outDir = Split-Path -Parent $outMp4
+    if (-not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
     & $ff -hide_banner -loglevel error -y -framerate $FPS -i (Join-Path $FrameDir "f_%04d.png") `
         -c:v libx264 -preset slower -crf 16 -tune animation -pix_fmt yuv420p `
         -profile:v high -level 4.1 -movflags +faststart $outMp4
     if ($LASTEXITCODE -ne 0) { throw "x264 编码失败，ffmpeg 退出码 $LASTEXITCODE" }
     $wav = Join-Path $here "assets_cast\score.wav"
     if (Test-Path -LiteralPath $wav) {
-        $tmp = Join-Path $here "_mux.mp4"
+        $tmp = Join-Path $outDir "_mux.mp4"
         & $ff -hide_banner -loglevel error -y -i $outMp4 -i $wav -c:v copy -c:a aac -b:a 192k -shortest $tmp
         if ($LASTEXITCODE -eq 0) { Move-Item -LiteralPath $tmp -Destination $outMp4 -Force }
     }
