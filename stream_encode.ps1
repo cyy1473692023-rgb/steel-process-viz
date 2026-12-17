@@ -17,7 +17,17 @@ param(
 $ErrorActionPreference = "Stop"
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $FrameDir) { $FrameDir = Join-Path $here "frames" }
+# 帧缓存默认在 D 盘：优先 -FrameDir，其次 $env:STEEL_FRAMES，再次 D:\steel-frames\film，最后脚本同目录 frames
+if (-not $FrameDir) {
+    $fb = if ($env:STEEL_FRAMES) { $env:STEEL_FRAMES }
+          elseif (Test-Path -LiteralPath 'D:\') { 'D:\steel-frames' }
+          else { $here }
+    $FrameDir = Join-Path $fb 'film'
+    if (-not (Test-Path -LiteralPath $FrameDir)) {
+        $alt = Join-Path $fb 'cast'
+        if (Test-Path -LiteralPath $alt) { $FrameDir = $alt }
+    }
+}
 if (-not $Out) { $Out = Join-Path $here "out.mp4" }
 $ff = if ($FFmpeg) { $FFmpeg } elseif ($env:FFMPEG) { $env:FFMPEG } else { "ffmpeg" }
 
