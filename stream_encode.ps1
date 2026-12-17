@@ -28,7 +28,15 @@ if (-not $FrameDir) {
         if (Test-Path -LiteralPath $alt) { $FrameDir = $alt }
     }
 }
-if (-not $Out) { $Out = Join-Path $here "out.mp4" }
+# 成片默认写 D 盘：优先 -Out，其次 $env:STEEL_OUT，再次 D:\steel-videos，最后脚本同目录
+if (-not $Out) {
+    $ob = if ($env:STEEL_OUT) { $env:STEEL_OUT }
+          elseif (Test-Path -LiteralPath 'D:\') { 'D:\steel-videos' }
+          else { $here }
+    $Out = Join-Path $ob 'out.mp4'
+}
+$outDir = Split-Path -Parent $Out
+if ($outDir -and -not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
 $ff = if ($FFmpeg) { $FFmpeg } elseif ($env:FFMPEG) { $env:FFMPEG } else { "ffmpeg" }
 
 if (-not (Test-Path -LiteralPath $FrameDir)) { throw "帧目录不存在：$FrameDir" }
