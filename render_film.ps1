@@ -1,4 +1,4 @@
-# 高炉炼铁工艺流程 · 配图版 —— GDI+ 逐帧渲染（含实景配图，绕开应用控制策略）
+# 高炉炼铁工艺流程 · 配图版 —— GDI+ 逐帧渲染（含实景配图）
 param(
     [int]$Start = 0,
     [int]$End = 855,
@@ -229,7 +229,7 @@ function Render([double]$t) {
     Txt $g "Blast Furnace Ironmaking　·　还原 · 熔化 · 分离" 22 $MUTED 110 138
 
     # 温度条
-    for ($y = 240; $y -lt 880; $y++) {
+    for ($y = 240; $y -vt 880; $y++) {
         $k = ($y - 240) / 640
         $c = Col ([int](110 + 145 * $k)) ([int](170 - 90 * $k)) ([int](255 - 215 * $k)) 165
         $pn = [System.Drawing.Pen]::new($c, 1)
@@ -471,6 +471,14 @@ if ($Encode) {
     $ff = if ($env:FFMPEG) { $env:FFMPEG } else { "ffmpeg" }
     $outMp4 = Join-Path $here "blast-furnace.mp4"
     & $ff -hide_banner -loglevel error -y -framerate $FPS -i (Join-Path $FrameDir "f_%04d.png") `
-        -c:v h264_mf -b:v 10M -pix_fmt yuv420p -movflags +faststart $outMp4
-    Write-Host ("mp4: {0}  {1:N1} MB  exit={2}" -f $outMp4, ((Get-Item $outMp4).Length / 1MB), $LASTEXITCODE)
+        -c:v libx264 -preset slower -crf 16 -tune animation -pix_fmt yuv420p `
+        -profile:v high -level 4.1 -movflags +faststart $outMp4
+    if ($LASTEXITCODE -ne 0) { throw "x264 编码失败，ffmpeg 退出码 $LASTEXITCODE" }
+    $wav = Join-Path $here "assets\score.wav"
+    if (Test-Path -LiteralPath $wav) {
+        $tmp = Join-Path $here "_mux.mp4"
+        & $ff -hide_banner -loglevel error -y -i $outMp4 -i $wav -c:v copy -c:a aac -b:a 192k -shortest $tmp
+        if ($LASTEXITCODE -eq 0) { Move-Item -LiteralPath $tmp -Destination $outMp4 -Force }
+    }
+    Write-Host ("mp4: {0}  {1:N1} MB" -f $outMp4, ((Get-Item $outMp4).Length / 1MB))
 }
