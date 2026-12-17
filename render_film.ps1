@@ -229,7 +229,7 @@ function Render([double]$t) {
     Txt $g "Blast Furnace Ironmaking　·　还原 · 熔化 · 分离" 22 $MUTED 110 138
 
     # 温度条
-    for ($y = 240; $y -vt 880; $y++) {
+    for ($y = 240; $y -lt 880; $y++) {
         $k = ($y - 240) / 640
         $c = Col ([int](110 + 145 * $k)) ([int](170 - 90 * $k)) ([int](255 - 215 * $k)) 165
         $pn = [System.Drawing.Pen]::new($c, 1)
