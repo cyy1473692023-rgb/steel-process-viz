@@ -50,7 +50,11 @@
 # 5) 编码 + 合音轨（一步到位）
 .\stream_encode.ps1 -FrameDir .\frames_film -Audio .\assets\score.wav -Out .\blast-furnace.mp4
 
-# 6) 兼容模式：没有 png 解码器时，自己喂像素
+# 6) 也可以让渲染器自己收尾：x264 编码，并自动找 score.wav 合音轨
+.\render_film.ps1 -FrameDir .\frames_film -Encode   # → blast-furnace.mp4
+.\render_cast.ps1 -FrameDir .\frames_cast -Encode   # → continuous-casting.mp4
+
+# 7) 兼容模式：没有 png 解码器时，自己喂像素
 .\stream_encode.ps1 -FrameDir .\frames_film -Out .\out.mp4 -Pipe
 ```
 
