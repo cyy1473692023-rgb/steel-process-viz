@@ -2,21 +2,23 @@
 
 钢铁流程可视化：高炉炼铁与连铸工艺流程动画的**纯代码渲染管线**。
 
-不是用三维软件建模，也不是用模板剪出来的：每一帧都是 PowerShell 调 GDI+ 现场画出来的圆、多边形、渐变和文字，再用管道把像素喂给 ffmpeg 编成 MP4，配乐也是 C# 实时算出来的。整个仓库没有一张素材图是必需的，也没有任何第三方库。
+不是用三维软件建模，也不是用模板剪出来的：每一帧都是 PowerShell 调 GDI+ 现场画出来的圆、多边形、渐变和文字，再用 ffmpeg 编成 MP4，配乐也是 C# 实时算出来的。整个仓库没有任何第三方库依赖。
 
-成品：1920×1080 / 30fps / 28.5s / H.264 + AAC。
+成品：1920×1080 / 30fps / 28.5s / H.264 High + AAC。
 
-## 为什么这么写
+## 管线
 
-这套东西最早是在一台开了「智能应用控制」（Smart App Control，Windows 11 的驱动级应用白名单）的机器上被逼出来的：所有未签名可执行文件都被拦，Pillow 装不上，下载的 ffmpeg 跑不起来，`git.exe` 都直接以 `0xC0E90002` 退出。
+1. **画**：`System.Drawing`（GDI+）逐帧画成 PNG，855 帧约 2 分钟。
+2. **编**：ffmpeg 直读帧序列，libx264 `preset slower` / `CRF 16` / `tune animation`，855 帧约 13 秒。
+3. **奏**：配乐不找素材，`Add-Type` 内联 C# 实时合成波形，0.7 秒算完 28.5 秒立体声。
 
-能用的只剩微软签名组件，于是采用这条路线：
+这种内容（大面积纯色 + 渐变 + 文字）没有噪点，x264 的压缩效率极高：1080p 跑 CRF 16 只要 1.2 Mb/s 就能画得很干净，28.5 秒的成片不到 5 MB。
 
-1. **画**：`System.Drawing`（GDI+，已签名）逐帧画成 PNG；
-2. **编**：本机已有的 ffmpeg 不保证带 PNG 解码器，于是用 `LockBits` 直接捧 BGRA 字节，走 stdin 管道以 `rawvideo` 喂进去（见 `stream_encode.ps1`），彻底绕开解码器依赖；
-3. **奏**：配乐不找素材，`Add-Type` 内联 C# 实时合成波形（见 `make_music.ps1`），0.6 秒算完 28.5 秒立体声。
+## 为什么还有一条“管道模式”
 
-所以这套代码在正常机器上当然也能跑，但它真正的价值是在“什么都不能装”的环境里还能出片。
+这套东西最初是在一台开了「智能应用控制」（Smart App Control，Windows 11 的驱动级应用白名单）的机器上被逼出来的：所有未签名可执行文件都被拦，Pillow 装不上，下载的 ffmpeg 跑不起来，`git.exe` 都直接以 `0xC0E90002` 退出。
+
+当时能用的只有微软签名组件，而且系统里现成的 ffmpeg 没有 PNG 解码器，于是走了这条路：GDI+ 画图 → `LockBits` 取 BGRA 字节 → stdin rawvideo 管道 → ffmpeg 编码。现在 `stream_encode.ps1 -Pipe` 完整保留了它：需要时（比如又只能在锁死的环境里跑）仍能出片，而默认路径已经是正常的帧序列编码。
 
 ## 文件
 
@@ -24,32 +26,35 @@
 | --- | --- |
 | `render_film.ps1` | 高炉炼铁：上料 / 鼓风燃烧 / 还原熔化 / 出铁出渣 / 煤气回收 |
 | `render_cast.ps1` | 连铸：钢包与中间包 / 结晶器一次冷却 / 二冷与拉矫 / 火焰切割 / 出坯 |
-| `stream_encode.ps1` | PNG 帧序列 → rawvideo 管道 → MP4 |
+| `stream_encode.ps1` | 帧序列 → MP4（默认 x264；`-Pipe` 走 rawvideo 管道） |
 | `make_music.ps1` | 纯代码合成 28.5s 配乐 WAV |
 
 ## 用法
 
 ```powershell
-# 1) 渲染整片帧（约 2–3 分钟，855 帧）
-.\render_film.ps1
+# 环境：ffmpeg 带 libx264（winget install Gyan.FFmpeg 或自备构建）
+# ffmpeg 不在 PATH 时，用 -FFmpeg 参数或 $env:FFMPEG 指定路径
+
+# 1) 渲染整片帧（约 2 分钟，855 帧）
+.\render_film.ps1 -FrameDir .\frames_film
 
 # 2) 只看几个关键帧，快速检查构图
 .\render_film.ps1 -Stills
 
 # 3) 只重渲某一段（起止帧号）
-.\render_cast.ps1 -Start 300 -End 480
+.\render_cast.ps1 -Start 300 -End 480 -FrameDir .\frames_cast
 
-# 4) 编码
-.\stream_encode.ps1 -FrameDir .\frames -Out .\blast-furnace.mp4
+# 4) 配乐
+.\make_music.ps1 -Out .\assets\score.wav
 
-# 5) 配乐
-.\make_music.ps1 -Out .\score.wav
+# 5) 编码 + 合音轨（一步到位）
+.\stream_encode.ps1 -FrameDir .\frames_film -Audio .\assets\score.wav -Out .\blast-furnace.mp4
 
-# 6) 合音轨
-ffmpeg -i blast-furnace.mp4 -i score.wav -c:v copy -c:a aac -b:a 192k -shortest out.mp4
+# 6) 兼容模式：没有 png 解码器时，自己喂像素
+.\stream_encode.ps1 -FrameDir .\frames_film -Out .\out.mp4 -Pipe
 ```
 
-ffmpeg 不在 PATH 时，用 `-FFmpeg` 参数或 `$env:FFMPEG` 指定路径。
+`stream_encode.ps1` 也可单独调码控：`-Crf 14`、`-Preset veryslow` 等。
 
 ## 设计要点
 
@@ -72,3 +77,15 @@ ffmpeg 不在 PATH 时，用 `-FFmpeg` 参数或 `$env:FFMPEG` 指定路径。
 ## 关于配图
 
 `assets/` 与 `assets_cast/` 里的实景照片没有入库（体积太大，且仅供本仓库演示用）。脚本找不到图会直接报错退出；想跑配图版，自备同名 JPG（或把 `$script:PHOTO` 改空，跑纯向量版）。
+
+## 编码器选择的一点记录
+
+同一批帧换过三种编法，可以拿来当参考：
+
+| 编码方式 | 帧率 | 码率 | 体积 | 观感 |
+| --- | --- | --- | --- | --- |
+| MediaFoundation `h264_mf` 固定码率 | 30 | 2.9 Mb/s | 10.5 MB | 暗部渐变有泥斑 |
+| `h264_mf` quality VBR | 30 | 2.1 Mb/s | 8.1 MB | 更差，不可用 |
+| libx264 CRF 16 `tune animation` | 30 | 1.2 Mb/s | 4.7 MB | 干净 |
+
+`h264_mf` 输出的是 Constrained Baseline（无 CABAC / 无 B 帧 / 无 AQ），压缩效率天然吃亏，只能抬码率硬顶。
