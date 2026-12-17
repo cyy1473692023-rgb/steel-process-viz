@@ -1,0 +1,10 @@
+# 渲染中间产物（每个 ~900 MB，不入库）
+frames/
+frames_*/
+stills/
+*.mp4
+_mux.mp4
+
+# 配图与配乐：本地自备，见 README「关于配图」
+assets/
+assets_cast/
